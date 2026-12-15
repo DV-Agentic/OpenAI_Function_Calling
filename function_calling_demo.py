@@ -227,7 +227,7 @@ def main():
     print("Calculator Example:")
 
     calculator_messages = [
-        {"role": "user", "content": "Can you add 5 and 3 for me, and convert 10 meters to feet?"}
+        {"role": "user", "content": "Can you add 5 and 3 for me, and convert 10 meters to feet? and, whats the weather in London?"}
     ]
     result = run_conversation(
         calculator_messages,
