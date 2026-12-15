@@ -38,57 +38,110 @@ def get_weather(location: str, unit: str="celsius") -> Dict[str, Any]:
         "unit": unit     
         }
 
-calculator_function = {
-    "name": "calculator",
-    "description": "Perform basic arithmetic operations.",
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "operation": {
-                "type": "string",
-                "enum": ["add", "subtract", "multiply", "divide"],
-                "description": "The arithmetic operation to perform."
+def calculator(operation: str, num1: float, num2: float) -> Dict[str, Any]:
+    """Perform a basic arithmetic operation requested by the model."""
+    if operation == "add":
+        result = num1 + num2
+    elif operation == "subtract":
+        result = num1 - num2
+    elif operation == "multiply":
+        result = num1 * num2
+    elif operation == "divide":
+        if num2 == 0:
+            raise ValueError("Cannot divide by zero.")
+        result = num1 / num2
+    else:
+        raise ValueError(f"Unsupported calculator operation: {operation}")
+    return {"operation": operation, "result": result}
+
+
+def convert_units(value: float, from_unit: str, to_unit: str) -> Dict[str, Any]:
+    """Convert a length between meters and feet."""
+    meters_per_unit = {
+        "m": 1.0,
+        "meter": 1.0,
+        "meters": 1.0,
+        "ft": 0.3048,
+        "foot": 0.3048,
+        "feet": 0.3048,
+    }
+    from_key = from_unit.strip().lower()
+    to_key = to_unit.strip().lower()
+    if from_key not in meters_per_unit or to_key not in meters_per_unit:
+        raise ValueError("Supported units are meters and feet.")
+
+    result = value * meters_per_unit[from_key] / meters_per_unit[to_key]
+    return {
+        "value": value,
+        "from_unit": from_unit,
+        "to_unit": to_unit,
+        "result": result,
+    }
+
+
+calculator_tool = {
+    "type": "function",
+    "function": {
+        "name": "calculator",
+        "description": "Perform basic arithmetic operations.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "operation": {
+                    "type": "string",
+                    "enum": ["add", "subtract", "multiply", "divide"],
+                    "description": "The arithmetic operation to perform."
+                },
+                "num1": {
+                    "type": "number",
+                    "description": "The first number."
+                },
+                "num2": {
+                    "type": "number",
+                    "description": "The second number."
+                }
             },
-            "num1": {
-                "type": "number",
-                "description": "The first number."
-            },
-            "num2": {
-                "type": "number",
-                "description": "The second number."
-            }
-        },
-        "required": ["operation", "num1", "num2"]
+            "required": ["operation", "num1", "num2"]
+        }
     }
 }
 
-converter_function = {
-    "name": "converter",
-    "description": "Convert between different units of measurement.",
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "value": {
-                "type": "number",
-                "description": "The value to convert."
+converter_tool = {
+    "type": "function",
+    "function": {
+        "name": "converter",
+        "description": "Convert a length between meters and feet.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "value": {
+                    "type": "number",
+                    "description": "The length value to convert."
+                },
+                "from_unit": {
+                    "type": "string",
+                    "enum": ["meters", "feet"],
+                    "description": "The unit to convert from."
+                },
+                "to_unit": {
+                    "type": "string",
+                    "enum": ["meters", "feet"],
+                    "description": "The unit to convert to."
+                }
             },
-            "from_unit": {
-                "type": "string",
-                "description": "The unit to convert from."
-            },
-            "to_unit": {
-                "type": "string",
-                "description": "The unit to convert to."
-            }
-        },
-        "required": ["value", "from_unit", "to_unit"]
+            "required": ["value", "from_unit", "to_unit"]
+        }
     }
 }
 
 
 def run_conversation(messages: List[Dict[str, Any]], tools: List[Dict[str, Any]]) -> str:
     """Run a conversation with tool calling using the OpenAI API."""
-    available_functions = {"get_weather": get_weather}
+    available_functions = {
+        "get_weather": get_weather,
+        "calculator": calculator,
+        "converter": convert_units,
+    }
 
     response = client.chat.completions.create(
         model="openai/gpt-4o-mini",
@@ -132,18 +185,6 @@ def run_conversation(messages: List[Dict[str, Any]], tools: List[Dict[str, Any]]
     return content
 
 
-def main():
-    print("Welcome to the OpenAI Function Calling Demo!")
-
-    print("You can ask for the weather, perform calculations, or convert units.")
-
-    weather_messages = [
-        {"role": "user", "content": "What's the weather like in New York and tokyo?"}
-    ]
-    result = run_conversation(weather_messages, [weather_tool])
-    print(f"User: {weather_messages[0]['content']}")
-    print(f"Assistant: {result}")
-
 #function schema for openai model
 
 weather_tool = {
@@ -168,6 +209,33 @@ weather_tool = {
         }
     }
 }
+
+
+
+def main():
+    print("Welcome to the OpenAI Function Calling Demo!")
+
+    print("You can ask for the weather, perform calculations, or convert units.")
+
+    weather_messages = [
+        {"role": "user", "content": "What's the weather like in New York and tokyo?"}
+    ]
+    # result = run_conversation(weather_messages, [weather_tool])
+    # print(f"User: {weather_messages[0]['content']}")
+    # print(f"Assistant: {result}")
+
+    print("Calculator Example:")
+
+    calculator_messages = [
+        {"role": "user", "content": "Can you add 5 and 3 for me, and convert 10 meters to feet?"}
+    ]
+    result = run_conversation(
+        calculator_messages,
+        [calculator_tool, converter_tool, weather_tool]
+    )
+    print(f"User: {calculator_messages[0]['content']}")
+    print(f"Assistant: {result}")
+
 
 if __name__ == "__main__":
     main()

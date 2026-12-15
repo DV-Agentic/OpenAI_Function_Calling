@@ -57,13 +57,15 @@ This request/execute/respond cycle is implemented by `run_conversation` in `func
 ## Function and tool reference
 
 - `get_weather(location, unit)`: provides the local implementation for the weather tool. It returns sample data for a few cities and converts the temperature to Fahrenheit when requested. It exists to demonstrate how a model-selected tool maps to ordinary Python code; it does not fetch live weather.
+- `calculator(operation, num1, num2)`: executes the requested addition, subtraction, multiplication, or division and returns the result. Division by zero and unsupported operations raise errors.
+- `convert_units(value, from_unit, to_unit)`: converts lengths between meters and feet, including common singular and abbreviated unit names in direct calls.
 - `run_conversation(messages, tools)`: coordinates the model round trip. It sends the available tool schemas, dispatches requested calls to the allow-listed Python functions, returns tool results to the model, and returns the final response.
-- `main()`: serves as the demo entry point. It creates a sample user prompt, runs the conversation with the weather tool, and prints the result.
+- `main()`: serves as the demo entry point. It asks for an arithmetic result and a meter-to-feet conversion, then prints the model's response.
 - `weather_tool`: describes `get_weather` to the model, including its name, purpose, and JSON parameter schema. The model uses this schema to decide when and how to request the function.
-- `calculator_function` and `converter_function`: are example schemas showing how other tools could describe their inputs. They are not wired to Python implementations or passed to the model yet.
+- `calculator_tool` and `converter_tool`: describe the calculator and converter inputs using the current tool schema and are passed to the model by the demo.
 
 ## Demo limitations
 
 - `get_weather` returns hard-coded sample data; it does not call a live weather service.
-- The `calculator_function` and `converter_function` objects are schema examples only. They are not passed to the model or connected to executable Python functions in the current demo.
+- The converter currently supports only meters and feet.
 - Tool arguments come from a model response. Validate arguments and restrict callable functions before using this pattern with tools that have side effects or access sensitive data.
