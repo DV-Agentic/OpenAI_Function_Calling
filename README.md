@@ -71,6 +71,8 @@ Without tool definitions, the model can only generate a text response. It cannot
 
 **Example:** For “Add 5 and 3, convert 10 meters to feet, and tell me the weather in London,” a model without tools might answer `8` and about `32.81 feet`, but it cannot call `get_weather`. Any claim about London's weather would not come from this demo's weather data. With the weather tool enabled, the application returns its fixed sample for London (18°C, 65% humidity, cloudy)—not live conditions.
 
+
+
 ## Function and tool reference
 
 - `get_weather(location, unit)`: provides the local implementation for the weather tool. It returns sample data for a few cities and converts the temperature to Fahrenheit when requested. It exists to demonstrate how a model-selected tool maps to ordinary Python code; it does not fetch live weather.
