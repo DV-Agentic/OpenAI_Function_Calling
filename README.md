@@ -45,14 +45,31 @@ The demo makes API requests, which may incur provider charges.
 
 In the current code, `weather_tool` declares a function named `get_weather` and describes its parameters with a JSON schema. The application passes the tool definition to the model using `tools` and lets the model decide whether to call it with `tool_choice="auto"`.
 
-The model does not execute Python code. Instead, it returns a tool call containing a function name and JSON arguments. The application:
+### What happens when `run_conversation` is called
 
-1. Finds the matching Python function in its allow-listed function map.
-2. Parses the arguments and calls the function.
-3. Adds the assistant's tool-call message and a `role: "tool"` message containing the result. The tool response includes the matching `tool_call_id`.
-4. Sends the updated conversation back to the model to produce a user-facing answer.
+`main()` calls `run_conversation(messages, tools)` with the conversation so far and the tool schemas available to the model. The function then:
 
-This request/execute/respond cycle is implemented by `run_conversation` in `function_calling_demo.py`. The SDK uses the current `tools` and `tool_choice` fields; the older `functions` and `function_call` fields are deprecated.
+1. Sends `messages` and `tools` to `openai/gpt-4o-mini` with `tool_choice="auto"`.
+2. If the assistant returns ordinary text without tool calls, returns that text immediately. If it returns neither text nor tool calls, raises a `RuntimeError`.
+3. If there are tool calls, appends the assistant tool-call message to the supplied `messages` list. For each call, it parses the JSON arguments, finds the named Python function in an allow-list, executes it, and appends the JSON result as a `role: "tool"` message with the matching `tool_call_id`.
+4. Sends the updated conversation in a second model request and returns the assistant's text. It raises a `RuntimeError` if that response has no text.
+
+The model only requests tools; Python executes them. Unknown tool names raise `ValueError`, and errors from JSON parsing or a tool implementation are not swallowed. The function can execute multiple tool calls from the first response, but the second request does not include tools, so it does not support additional tool-call rounds. The SDK uses the current `tools` and `tool_choice` fields; the older `functions` and `function_call` fields are deprecated.
+
+## Benefits of using tools
+
+- **Reliable execution:** Python performs operations such as arithmetic and unit conversion deterministically instead of relying on the model to calculate them in text.
+- **Access to application capabilities:** tools can connect model requests to data or services the application provides. In this demo, weather comes from hard-coded sample data; connecting a real weather service would require implementing that integration.
+- **Structured requests:** the model returns a tool name and arguments that the application can parse and handle.
+- **Application control:** the application chooses which tools are available and maps each requested name to an allowed Python function.
+
+Tool calling does not make model-provided arguments trustworthy. Validate inputs and apply authorization checks before executing tools, especially when they can access private data or cause side effects.
+
+## Drawbacks of not using tools
+
+Without tool definitions, the model can only generate a text response. It cannot run the application's Python functions, retrieve application data, or invoke an external service. It may still attempt calculations from its learned capabilities, but those results are not verified by the application's code; for facts it cannot access, it may decline or produce an unsupported guess.
+
+**Example:** For “Add 5 and 3, convert 10 meters to feet, and tell me the weather in London,” a model without tools might answer `8` and about `32.81 feet`, but it cannot call `get_weather`. Any claim about London's weather would not come from this demo's weather data. With the weather tool enabled, the application returns its fixed sample for London (18°C, 65% humidity, cloudy)—not live conditions.
 
 ## Function and tool reference
 
